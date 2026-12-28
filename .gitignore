@@ -1,0 +1,37 @@
+# Local inputs and outputs, never part of the source distribution.
+*.dmg
+*.deb
+*.app/
+*.icns
+*.tar.xz
+*.tgz
+*.zip
+*.asar
+*.o
+*.so
+/build/
+/dist/
+/archives/
+node_modules/
+/SHA256SUMS
+
+# Historical local builds and private analysis notes.
+/packaging/desktop/
+/README.local.md
+/Pi-Roam-*.png
+!/Pi-Roam-GTK-Connected.png
+
+# Profiles, credentials and test artifacts.
+.env
+.env.*
+.pi/
+.config/
+.local/
+.cache/
+*.log
+*.sqlite*
+*.sock
+models.json
+pi.json
+*.pem
+*.key

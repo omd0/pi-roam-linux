@@ -1,0 +1,14 @@
+[Desktop Entry]
+Type=Application
+Name=Pi Roam
+Comment=Open the Pi Roam desktop app
+Exec=pi-roam --open
+Icon=pi-roam
+Terminal=false
+Categories=Development;
+StartupWMClass=pi-roam
+Actions=Quit;
+
+[Desktop Action Quit]
+Name=Quit Desktop
+Exec=pi-roam --open --quit

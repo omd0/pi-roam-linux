@@ -1,0 +1,11 @@
+#!/bin/sh
+set -eu
+prefix=$(dirname "$(dirname "$(readlink -f "$0")")")
+lib=$prefix/lib/pi-roam
+entry=$lib/node_modules/@earendil-works/pi-roam/dist/pi-roam.js
+if [ "${1-}" != --open ]; then
+    exec "$lib/node" "$entry" "$@"
+fi
+shift
+unset NODE_OPTIONS
+exec "$lib/pi-roam" "$@"
