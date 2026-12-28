@@ -1,0 +1,28 @@
+#!/bin/sh
+set -eu
+app=$(dirname "$(readlink -f "$0")")
+
+# The server and its child workers can outlive the AppImage mount. Give
+# them a stable per-build location rather than a transient /tmp/.mount_*.
+cache=${XDG_CACHE_HOME:-"$HOME/.cache"}/pi-roam/appimage
+case "$cache" in /*) ;; *) echo "XDG_CACHE_HOME must be absolute" >&2; exit 1 ;; esac
+digest=$(sha256sum "$app/payload.sha256")
+root=$cache/${digest%% *}
+if [ ! -x "$root/usr/bin/pi-roam" ]; then
+    (
+        umask 077
+        mkdir -p "$cache"
+        staging=$(mktemp -d "$cache/.new.XXXXXXXX")
+        trap 'rm -rf -- "$staging"' EXIT
+        cp -R "$app/usr" "$staging/"
+        (cd "$staging" && sha256sum --quiet -c "$app/payload.sha256")
+        # Concurrent first launches may have finished the same copy.
+        mv -T "$staging" "$root" || test -x "$root/usr/bin/pi-roam"
+    )
+fi
+
+export XDG_DATA_DIRS="$root/usr/share:${XDG_DATA_DIRS:-/usr/local/share:/usr/share}"
+if [ "$#" -eq 0 ]; then
+    set -- --open
+fi
+exec "$root/usr/bin/pi-roam" "$@"

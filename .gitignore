@@ -1,6 +1,10 @@
 # Local inputs and outputs, never part of the source distribution.
 *.dmg
 *.deb
+*.rpm
+*.pkg.tar.*
+*.AppImage
+/runtime-x86_64
 *.app/
 *.icns
 *.tar.xz

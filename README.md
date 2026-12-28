@@ -6,35 +6,86 @@
 </p>
 
 <p align="center">
-  <a href="#build-and-install">Build &amp; install</a> ·
+  <a href="https://github.com/omd0/pi-roam-linux/releases/latest"><strong>Download</strong></a> ·
+  <a href="#install">Install</a> ·
   <a href="#using-the-app">Using the app</a> ·
+  <a href="#build-from-source">Build from source</a> ·
   <a href="#how-it-works">How it works</a> ·
   <a href="#credits-and-disclaimer">Credits &amp; disclaimer</a>
 </p>
 
 > [!IMPORTANT]
-> **Unofficial community project.** This repository contains the Linux desktop host and Debian build scripts, not Pi Roam itself. You need your own copy of the [supported DMG](#what-you-need). For the original project, visit [Pi by Earendil](https://github.com/earendil-works/pi).
+> **Unofficial community build.** This project is independent of [Pi by Earendil](https://github.com/earendil-works/pi). The release packages include the Pi Roam runtime. You only need a DMG if you want to rebuild them yourself.
 
 ![Pi Roam on Linux in dark mode, with GTK navigation, the full onboarding grid, and the Connected panel](Pi-Roam-GTK-Connected.png)
 
 *The GTK build at 125% text size, using a local test provider. The Home screen fits the window while longer lists scroll independently.*
 
+## Install
+
+**Pi Roam 1.12.0 · Linux revision 5 · x86-64**
+
+Choose **one** package. All four use system GTK 4.10+, WebKitGTK 2.52+ (API `6.0`), and glibc 2.34+. You do not need a Mac or a global Node.js installation.
+
+| Distribution | Download | Size |
+| --- | --- | ---: |
+| Ubuntu / Debian | [DEB](https://github.com/omd0/pi-roam-linux/releases/download/v1.12.0-linux.5/pi-roam_1.12.0%2B202612251826-5_amd64.deb) | 76 MiB |
+| Fedora | [RPM](https://github.com/omd0/pi-roam-linux/releases/download/v1.12.0-linux.5/pi-roam-1.12.0%2B202612251826-5.x86_64.rpm) | 101 MiB |
+| Arch Linux | [pacman package](https://github.com/omd0/pi-roam-linux/releases/download/v1.12.0-linux.5/pi-roam-1.12.0%2B202612251826-5-x86_64.pkg.tar.zst) | 109 MiB |
+| Other compatible Linux desktops | [AppImage](https://github.com/omd0/pi-roam-linux/releases/download/v1.12.0-linux.5/Pi-Roam-1.12.0%2B202612251826-5-x86_64.AppImage) | 110 MiB |
+
+These are unsigned community builds. Download [SHA256SUMS](https://github.com/omd0/pi-roam-linux/releases/download/v1.12.0-linux.5/SHA256SUMS) into the same directory as your package and run `sha256sum -c --ignore-missing SHA256SUMS`. Check that **your package** reports `OK` before installing. Checksums detect damaged downloads; they aren't a publisher signature.
+
+**Upgrading?** Finish active work and select **Stop Server and Quit** in the app menu. Closing the window only hides it.
+
+### Ubuntu / Debian
+
+```bash
+sudo apt install ./pi-roam_1.12.0+202612251826-5_amd64.deb
+```
+
+### Fedora
+
+```bash
+sudo dnf install ./pi-roam-1.12.0+202612251826-5.x86_64.rpm
+```
+
+### Arch Linux
+
+```bash
+sudo pacman -U ./pi-roam-1.12.0+202612251826-5-x86_64.pkg.tar.zst
+```
+
+After a package-manager install, select **Pi Roam** in your applications menu or run `pi-roam --open`.
+
+### AppImage
+
+```bash
+chmod +x ./Pi-Roam-1.12.0+202612251826-5-x86_64.AppImage
+./Pi-Roam-1.12.0+202612251826-5-x86_64.AppImage
+```
+
+No root access is needed to launch it. **This AppImage is not fully self-contained.** Install the GTK and WebKitGTK libraries above, plus `libatomic`, through your distribution. If FUSE is unavailable, append `--appimage-extract-and-run` to the launch command. Use the AppImage filename instead of `pi-roam` for CLI commands.
+
+On first use the AppImage verifies and caches its application files under `${XDG_CACHE_HOME:-$HOME/.cache}/pi-roam/appimage/`. Allow about 500 MiB per build. This lets background workers continue after the mount goes away. Stop the server before cleaning the cache.
+
 ## What you get
 
 - A dedicated desktop window with Back, Forward, Home, and a native application menu.
 - Automatic local sign-in and a separate WebKit session for each Pi profile.
-- A launcher in your applications menu, optional tray integration, and the original `pi-roam` CLI.
-- A `.deb` you build locally. The app uses your distribution's WebKitGTK instead of bundling Chromium.
+- Optional tray integration, the original `pi-roam` CLI, and a launcher with the DEB, RPM and Arch packages.
 
-## What you need
+## Build from source
+
+Skip this section if you downloaded a release.
 
 | Component | Supported configuration |
 | --- | --- |
-| Platform | Linux x86-64 (`amd64`) with APT and `dpkg` |
+| Build host | Linux x86-64 (`amd64`) |
 | Desktop libraries | GTK ≥ 4.10 and WebKitGTK ≥ 2.52 (API `6.0`) |
 | Pi Roam | **1.12.0** · build **202612251826** |
 | Input | `Pi-Roam-202612251826.dmg` |
-| Output | `pi-roam_1.12.0+202612251826-4_amd64.deb` · about 76 MiB |
+| Output | `dist/` by default; set `OUT_DIR` to change it |
 | Tested on | Ubuntu 26.04.1 amd64 · GTK 4.22.4 · WebKitGTK 2.52.6 |
 
 Obtain the original macOS disk image from a source you trust and are authorized to use. **You don't need a Mac.** The build checks the exact file, not just its name. Renaming a different release won't work.
@@ -48,16 +99,15 @@ SHA-256 of `Pi-Roam-202612251826.dmg`:
 bcc2e521681e734f4c99288e4ab2f7146f2901696ccc3411885538df3d10d1c2
 ```
 
-The build normally downloads the Linux x64 archives for Node.js and esbuild. To build offline, put both of these files in `archives/` alongside the `packaging/` directory:
+To build offline, put the following files in `archives/` alongside the `packaging/` directory:
 
 - [`node-v26.15.1-linux-x64.tar.xz`](https://nodejs.org/dist/v26.15.1/node-v26.15.1-linux-x64.tar.xz)
 - [`linux-x64-0.28.2.tgz`](https://registry.npmjs.org/@esbuild/linux-x64/-/linux-x64-0.28.2.tgz)
+- AppImage only: [`runtime-x86_64`](https://github.com/AppImage/type2-runtime/releases/tag/continuous) from `fedfad5`, SHA-256 `617aa77314d57c8b8e4fae9c3f0b35af7b30d5529cb69e98f64f92510ed98a46`.
 
-Run `ARCHIVES="$PWD/archives" bash packaging/build.sh`. If either archive is missing, the script will try to download it. The [build script](packaging/build.sh) verifies the hashes in either case.
+Run `ARCHIVES="$PWD/archives" bash packaging/build.sh all`. Missing files are downloaded. The [build script](packaging/build.sh) verifies the hashes in either case. If the rolling AppImage runtime changes, the build will reject it until a new digest has been reviewed.
 
 </details>
-
-## Build and install
 
 ### 1. Install build tools
 
@@ -66,7 +116,7 @@ On Ubuntu 26.04:
 ```bash
 sudo apt update
 sudo apt install git build-essential pkg-config libgtk-4-dev libwebkitgtk-6.0-dev \
-  7zip curl ca-certificates xz-utils python3-pil desktop-file-utils dpkg-dev
+  7zip curl ca-certificates xz-utils python3-pil desktop-file-utils dpkg-dev squashfs-tools
 ```
 
 Check the library versions before building. Older WebKitGTK releases may lack the Navigation API required by the Pi Roam interface.
@@ -74,6 +124,8 @@ Check the library versions before building. Older WebKitGTK releases may lack th
 ```bash
 pkg-config --modversion gtk4 webkitgtk-6.0
 ```
+
+RPM and Arch builds also require [nFPM](https://nfpm.goreleaser.com/) on `PATH` (tested with 2.43.0). For AppImage builds, install the [GitHub CLI](https://cli.github.com/) and authenticate it, or supply the pinned runtime offline.
 
 ### 2. Build as your normal user
 
@@ -85,21 +137,12 @@ cd pi-roam-linux
 Place `Pi-Roam-202612251826.dmg` in this directory, next to `README.md`. Then run:
 
 ```bash
-bash packaging/build.sh
+bash packaging/build.sh all
+cd dist
+sha256sum -c SHA256SUMS
 ```
 
-The script checks the DMG and its runtime manifest, compiles the GTK host, and builds the package in the current directory. **Don't run the build as root.**
-
-### 3. Install and open
-
-If upgrading, finish any running work and choose **Quit Desktop** first. The close button only hides the window.
-
-```bash
-sudo apt install ./pi-roam_1.12.0+202612251826-4_amd64.deb
-pi-roam --open
-```
-
-You can also choose **Pi Roam** from your applications menu. On first launch, choose a model provider in Pi Roam. No credentials are needed to build the package.
+The script checks the DMG and its runtime manifest, compiles the GTK host, then packages the same application files four ways. For just one output, replace `all` with `deb` (default), `rpm`, `archlinux`, or `appimage`. The `all` target also creates `SHA256SUMS`. **Don't run the build as root.**
 
 ## Using the app
 
@@ -116,7 +159,7 @@ You can also choose **Pi Roam** from your applications menu. On first launch, ch
 For a named profile, pass the same `--pi` name to the other commands. Existing server profiles are reused. WebKit stores its own sign-in data under `pi-roam-gtk` in your XDG data and cache directories, separate from your browser.
 
 > [!TIP]
-> If the window can't connect, run `pi-roam status` and `pi-roam paths` to locate the server log. After fixing the problem, choose **Reconnect**. A desktop without a tray can always restore the window from the applications menu.
+> If the window can't connect, run `pi-roam status` and `pi-roam paths` to locate the server log. After fixing the problem, choose **Reconnect**. Launch the same package again to restore a hidden window.
 
 ## How it works
 
@@ -131,7 +174,7 @@ The macOS distribution contains a native Mac window and a portable Pi Roam runti
 
 **Limits:** This is not a port of the Mac executable, Keychain, Sparkle updater, or Finder drag integration. External links and provider sign-ins may use your browser. Tray support depends on the desktop environment.
 
-**Verification:** The revision 4 package was tested in an isolated GTK session with 44 plugins loaded, local sign-in, navigation, and a loopback provider fixture. Live model calls, external accounts, remote machines, and Wayland were not tested.
+**Verification:** The four revision 5 packages contain the same 35,150 application files. APT, RPM and pacman read the respective packages. The extracted DEB, RPM and Arch builds and the executable AppImage were launched on Ubuntu 26.04.1 in separate Xvfb sessions. Checks covered local sign-in, 44 plugins, desktop exit and server shutdown. Native Fedora and Arch installs, Wayland, live model calls and remote machines were not tested.
 
 ## Credits and disclaimer
 
@@ -139,7 +182,7 @@ The macOS distribution contains a native Mac window and a portable Pi Roam runti
 
 Pi and Pi Roam names, logos, and interface artwork belong to their respective owners. The screenshot shows the app for identification and demonstration. This project claims no ownership of the upstream application, its branding, or third-party components.
 
-The [upstream Pi source](https://github.com/earendil-works/pi/tree/145f6b3a1f9239e82e587ad60a17290227ae1b55/apps/roam) has its own [MIT license](https://github.com/earendil-works/pi/blob/145f6b3a1f9239e82e587ad60a17290227ae1b55/LICENSE). See [third-party notices](THIRD_PARTY_NOTICES.md). This repository does not distribute the DMG or a prebuilt Pi Roam package. Check the applicable terms before redistributing anything you build.
+The [upstream Pi source](https://github.com/earendil-works/pi/tree/145f6b3a1f9239e82e587ad60a17290227ae1b55/apps/roam) has its own [MIT license](https://github.com/earendil-works/pi/blob/145f6b3a1f9239e82e587ad60a17290227ae1b55/LICENSE). The release packages include the Pi Roam runtime, interface, plugins, icon, and [third-party notices](THIRD_PARTY_NOTICES.md). The original DMG is not distributed. Check the applicable terms before redistributing a build.
 
 This integration is provided **as is**, without warranty. Review the build script before installing and run the app as a regular user. Never post owner links, API keys, or private profile data in an issue.
 

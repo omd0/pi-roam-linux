@@ -1,0 +1,52 @@
+name: pi-roam
+arch: amd64
+platform: linux
+version: "${PI_VERSION}"
+version_schema: none
+release: "${PI_RELEASE}"
+maintainer: omd0 <43019044+omd0@users.noreply.github.com>
+homepage: https://github.com/omd0/pi-roam-linux
+description: Unofficial GTK4 and WebKitGTK desktop for Pi Roam with a local server and CLI
+license: LicenseRef-Pi-Roam-Linux
+contents:
+  # Install the private runtime recursively without claiming system directories.
+  - src: usr/lib/pi-roam/
+    dst: /usr/lib/pi-roam
+    type: tree
+  - src: usr/share/doc/pi-roam/
+    dst: /usr/share/doc/pi-roam
+    type: tree
+  - src: usr/bin/pi-roam
+    dst: /usr/bin/pi-roam
+  - src: usr/share/applications/com.earendil.PiRoam.desktop
+    dst: /usr/share/applications/com.earendil.PiRoam.desktop
+  - src: usr/share/icons/hicolor/256x256/apps/pi-roam.png
+    dst: /usr/share/icons/hicolor/256x256/apps/pi-roam.png
+overrides:
+  rpm:
+    depends:
+      - glibc >= 2.34
+      - gtk4 >= 4.10
+      - webkitgtk6.0 >= 2.52
+      - glib2 >= 2.74
+      - libatomic
+      - libgcc
+      - libstdc++
+      - ca-certificates
+      - /bin/sh
+  archlinux:
+    depends:
+      - glibc>=2.34
+      - gtk4>=4.10
+      - webkitgtk-6.0>=2.52
+      - glib2>=2.74
+      - libatomic
+      - libgcc
+      - libstdc++
+      - ca-certificates
+      - bash
+rpm:
+  buildhost: pi-roam-linux
+  compression: zstd
+archlinux:
+  packager: omd0 <43019044+omd0@users.noreply.github.com>
