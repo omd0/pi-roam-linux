@@ -66,8 +66,11 @@ static gboolean accept(GTlsConnection *connection G_GNUC_UNUSED, GTlsCertificate
 static void handshake(GSocketClient *client G_GNUC_UNUSED, GSocketClientEvent event,
                       GSocketConnectable *server G_GNUC_UNUSED, GIOStream *connection, Roam *r)
 {
-    if (event == G_SOCKET_CLIENT_TLS_HANDSHAKING)
-        g_signal_connect(connection, "accept-certificate", G_CALLBACK(accept), r);
+    if (event != G_SOCKET_CLIENT_TLS_HANDSHAKING) return;
+    // A name can have several addresses, tried in turn. A certificate refused at one
+    // must not be allowed because another then succeeded.
+    g_clear_object(&r->certificate);
+    g_signal_connect(connection, "accept-certificate", G_CALLBACK(accept), r);
 }
 
 static void ask_trust(Roam *r)

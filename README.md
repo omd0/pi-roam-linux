@@ -147,7 +147,7 @@ The script checks the DMG and its runtime manifest, compiles the GTK host, then 
 ### 3. Run the tests
 
 ```bash
-cc -std=c17 -Wall -Wextra -Werror tests/address.c packaging/gtk/address.c -o /tmp/address-test $(pkg-config --cflags --libs glib-2.0)
+cc -std=c17 -Wall -Wextra -Werror tests/address.c packaging/gtk/address.c -o /tmp/address-test $(pkg-config --cflags --libs gio-2.0)
 /tmp/address-test
 ```
 
