@@ -144,12 +144,20 @@ sha256sum -c SHA256SUMS
 
 The script checks the DMG and its runtime manifest, compiles the GTK host, then packages the same application files four ways. For just one output, replace `all` with `deb` (default), `rpm`, `archlinux`, or `appimage`. The `all` target also creates `SHA256SUMS`. **Don't run the build as root.**
 
+### 3. Run the tests
+
+```bash
+cc -std=c17 -Wall -Wextra -Werror tests/address.c packaging/gtk/address.c -o /tmp/address-test $(pkg-config --cflags --libs gio-2.0)
+/tmp/address-test
+```
+
 ## Using the app
 
 | To… | Use… |
 | --- | --- |
 | Open or restore the window | `pi-roam --open` |
 | Try a separate profile | `pi-roam --open --pi demo` |
+| Open a Pi on another machine | `pi-roam --open --url https://192.168.1.20:8443` |
 | Navigate back, forward, or home | `Alt` + `←`, `Alt` + `→`, `Alt` + `Home` |
 | Hide the window without stopping work | Close button or **Hide Window** |
 | Quit the desktop but keep the server running | **Quit Desktop** or `pi-roam --open --quit` |
@@ -161,6 +169,13 @@ For a named profile, pass the same `--pi` name to the other commands. Existing s
 > [!TIP]
 > If the window can't connect, run `pi-roam status` and `pi-roam paths` to locate the server log. After fixing the problem, choose **Reconnect**. Launch the same package again to restore a hidden window.
 
+### A Pi on another machine
+
+`--url` opens a Pi Roam server that already runs elsewhere, such as on a home server. The app never starts or stops it. Only `https://` addresses are accepted, and the server must allow that address (`pi-roam server --host 0.0.0.0 --public-host 192.168.1.20:8443`, behind a proxy that provides HTTPS).
+
+- **Certificate:** one your system trusts needs nothing. For one the server made itself, the app shows its SHA-256 fingerprint and asks once. Compare it with the server's (`openssl x509 -in server.crt -noout -fingerprint -sha256`). If the certificate changes later, the app warns and asks again. An expired certificate, or one for another address, is refused.
+- **Sign-in:** run `pi-roam login --link` on the server and paste the link into the window. If the link names `127.0.0.1`, replace that address with the server's. The sign-in is kept for next time.
+
 ## How it works
 
 The macOS distribution contains a native Mac window and a portable Pi Roam runtime. This project **replaces the window, not the Pi Roam application**. It doesn't run the macOS executable on Linux.
@@ -170,6 +185,7 @@ The macOS distribution contains a native Mac window and a portable Pi Roam runti
 | [Desktop](packaging/gtk/main.c) | GTK4 provides the window, navigation buttons, menus, and single-instance behavior. |
 | [Web view](packaging/gtk/bridge.c) | WebKitGTK renders Pi Roam's interface and speaks its [desktop bridge protocol](https://github.com/earendil-works/pi/blob/145f6b3a1f9239e82e587ad60a17290227ae1b55/apps/roam/plugins/host-bridge/spec/README.md). |
 | [Local connection](packaging/gtk/server.c) | The host starts or reuses the local server and requests a one-time owner link for sign-in on `127.0.0.1`. |
+| [Remote connection](packaging/gtk/remote.c) | With `--url`, the host checks the server's certificate before loading the page and takes a sign-in link from you. |
 | [Packaging](packaging/build.sh) | The build takes the server, web interface, plugins, and icon from your DMG and supplies Linux builds of Node.js and esbuild. |
 
 **Limits:** This is not a port of the Mac executable, Keychain, Sparkle updater, or Finder drag integration. External links and provider sign-ins may use your browser. Tray support depends on the desktop environment.

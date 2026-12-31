@@ -8,6 +8,13 @@ static gboolean page_timeout(gpointer data)
     return G_SOURCE_REMOVE;
 }
 
+void roam_load(Roam *r, const char *uri)
+{
+    g_clear_handle_id(&r->page_timer, g_source_remove);
+    r->page_timer = g_timeout_add_seconds(60, page_timeout, r);
+    webkit_web_view_load_uri(r->view, uri);
+}
+
 static void load_profile(Roam *r, const char *output)
 {
     // Parse exactly the CLI's loopback owner URL. A proxy URL isn't a local session.
@@ -24,8 +31,7 @@ static void load_profile(Roam *r, const char *output)
     r->origin = g_match_info_fetch(match, 2);
     r->owner_link = g_match_info_fetch(match, 1);
     r->signing_in = FALSE;
-    r->page_timer = g_timeout_add_seconds(60, page_timeout, r);
-    webkit_web_view_load_uri(r->view, r->origin);
+    roam_load(r, r->origin);
 }
 
 static void finished(GObject *source, GAsyncResult *result, gpointer data)
@@ -77,10 +83,11 @@ static void command(Roam *r, gboolean stop)
 
 void roam_open(Roam *r)
 {
-    command(r, FALSE);
+    if (r->remote) roam_remote_open(r);
+    else command(r, FALSE);
 }
 
 void roam_stop(Roam *r)
 {
-    command(r, TRUE);
+    if (!r->remote) command(r, TRUE);
 }

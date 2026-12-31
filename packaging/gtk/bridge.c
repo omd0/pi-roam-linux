@@ -1,7 +1,7 @@
 #include "roam.h"
 
-// origin always includes the slash after the port. Only exact loopback URLs
-// from this Pi may host the privileged desktop conversation.
+// origin always includes the slash after the port. Only exact URLs of this Pi
+// (loopback, or the https address the person named) may host the privileged desktop conversation.
 static gboolean local(Roam *r, const char *uri)
 {
     return r->origin && uri && g_str_has_prefix(uri, r->origin);
@@ -52,7 +52,9 @@ static void hello(Roam *r)
 
 static void signed_out(Roam *r)
 {
-    if (r->signing_in) {
+    if (r->remote) {
+        roam_remote_signed_out(r);
+    } else if (r->signing_in) {
         roam_status(r, "The local sign-in was not accepted. Request a new link by trying again.", TRUE);
     } else if (!r->owner_link) {
         roam_open(r);
@@ -143,7 +145,8 @@ static gboolean failed(WebKitWebView *view G_GNUC_UNUSED, WebKitLoadEvent event 
 {
     if (!r->command && !g_error_matches(error, WEBKIT_NETWORK_ERROR, WEBKIT_NETWORK_ERROR_CANCELLED) &&
         !g_error_matches(error, WEBKIT_POLICY_ERROR, WEBKIT_POLICY_ERROR_FRAME_LOAD_INTERRUPTED_BY_POLICY_CHANGE))
-        roam_status(r, "Cannot reach your local Pi. Reconnect to start the server again.", TRUE);
+        roam_status(r, r->remote ? "Cannot reach the server. Check that it runs and that this computer can connect to it."
+                                 : "Cannot reach your local Pi. Reconnect to start the server again.", TRUE);
     return TRUE;
 }
 
