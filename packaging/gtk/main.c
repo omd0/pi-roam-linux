@@ -1,4 +1,5 @@
 #include "roam.h"
+#include "address.h"
 
 static GtkWidget *button(GtkHeaderBar *bar, const char *name, const char *tip, const char *action)
 {
@@ -23,7 +24,7 @@ static GtkWidget *header(Roam *r)
     g_menu_append(menu, "Reconnect", "app.reconnect");
     g_menu_append(menu, "Hide Window", "app.hide");
     g_menu_append(menu, "Quit Desktop", "app.quit");
-    g_menu_append(menu, "Stop Server and Quit", "app.stop");
+    if (!r->remote) g_menu_append(menu, "Stop Server and Quit", "app.stop");
     GtkWidget *more = gtk_menu_button_new();
     r->menu = GTK_MENU_BUTTON(more);
     gtk_menu_button_set_has_frame(r->menu, FALSE);
@@ -41,11 +42,28 @@ void roam_status(Roam *r, const char *message, gboolean retry)
     gtk_widget_set_sensitive(GTK_WIDGET(r->view), FALSE);
     gtk_widget_set_opacity(GTK_WIDGET(r->view), 0);
     gtk_label_set_text(GTK_LABEL(r->message), message);
+    gtk_widget_set_visible(r->link, FALSE);
+    gtk_button_set_label(GTK_BUTTON(r->retry), "Try Again");
+    gtk_actionable_set_action_name(GTK_ACTIONABLE(r->retry), "app.reconnect");
+    gtk_window_set_default_widget(r->window, NULL);
     gtk_widget_set_visible(r->retry, retry);
     gtk_widget_set_visible(r->spinner, !retry);
     gtk_spinner_set_spinning(GTK_SPINNER(r->spinner), !retry);
     gtk_widget_set_visible(r->cover, TRUE);
     roam_history(r);
+}
+
+// A status that waits for the person: a button of its own, and a field for a sign-in link.
+void roam_ask(Roam *r, const char *message, const char *label, const char *action, gboolean link)
+{
+    roam_status(r, message, TRUE);
+    gtk_button_set_label(GTK_BUTTON(r->retry), label);
+    gtk_actionable_set_action_name(GTK_ACTIONABLE(r->retry), action);
+    gtk_widget_set_visible(r->link, link);
+    // Enter sends a link. Trusting a certificate takes a click or Tab: the window may open
+    // while the person types elsewhere, and a stray Enter must not answer that question.
+    gtk_window_set_default_widget(r->window, link ? r->retry : NULL);
+    gtk_window_set_focus(r->window, link ? r->link : NULL);
 }
 
 void roam_reveal(Roam *r)
@@ -77,13 +95,16 @@ static void make_content(Roam *r)
     gtk_label_set_wrap(GTK_LABEL(r->message), TRUE);
     gtk_label_set_max_width_chars(GTK_LABEL(r->message), 48);
     gtk_label_set_justify(GTK_LABEL(r->message), GTK_JUSTIFY_CENTER);
-    r->retry = gtk_button_new_with_label("Try Again");
-    gtk_actionable_set_action_name(GTK_ACTIONABLE(r->retry), "app.reconnect");
+    r->link = gtk_password_entry_new();
+    gtk_password_entry_set_show_peek_icon(GTK_PASSWORD_ENTRY(r->link), TRUE);
+    g_object_set(r->link, "placeholder-text", "Sign-in link", "activates-default", TRUE, NULL);
+    r->retry = gtk_button_new();
     gtk_widget_set_halign(r->retry, GTK_ALIGN_CENTER);
     gtk_widget_add_css_class(r->retry, "suggested-action");
     gtk_box_append(GTK_BOX(r->cover), logo);
     gtk_box_append(GTK_BOX(r->cover), r->message);
     gtk_box_append(GTK_BOX(r->cover), r->spinner);
+    gtk_box_append(GTK_BOX(r->cover), r->link);
     gtk_box_append(GTK_BOX(r->cover), r->retry);
     gtk_overlay_add_overlay(GTK_OVERLAY(overlay), r->cover);
     gtk_window_set_child(r->window, overlay);
@@ -102,6 +123,7 @@ static void activate(GtkApplication *app, Roam *r)
         g_printerr("Pi Roam: cannot create private WebKit data and cache directories.\n");
         return;
     }
+    r->trust_file = g_build_filename(data, "trusted-certificate", NULL);
     g_autoptr(WebKitNetworkSession) session = webkit_network_session_new(data, cache);
     r->view = g_object_new(WEBKIT_TYPE_WEB_VIEW, "network-session", session, NULL);
     r->window = GTK_WINDOW(gtk_application_window_new(app));
@@ -127,6 +149,8 @@ static void action(GSimpleAction *item, GVariant *unused G_GNUC_UNUSED, gpointer
     else if (g_str_equal(name, "hide")) gtk_window_close(r->window);
     else if (g_str_equal(name, "stop")) roam_stop(r);
     else if (g_str_equal(name, "reconnect")) roam_open(r);
+    else if (g_str_equal(name, "sign-in")) roam_remote_sign_in(r);
+    else if (g_str_equal(name, "trust")) roam_remote_trust(r);
     else if (r->ready) roam_navigate(r, name);
 }
 
@@ -136,6 +160,7 @@ static void startup(GtkApplication *app, Roam *r)
         {.name = "back", .activate = action}, {.name = "forward", .activate = action},
         {.name = "home", .activate = action}, {.name = "hide", .activate = action},
         {.name = "reconnect", .activate = action}, {.name = "stop", .activate = action},
+        {.name = "sign-in", .activate = action}, {.name = "trust", .activate = action},
         {.name = "quit", .activate = action}
     };
     g_action_map_add_action_entries(G_ACTION_MAP(app), actions, G_N_ELEMENTS(actions), r);
@@ -155,12 +180,13 @@ static int command_line(GApplication *app, GApplicationCommandLine *request,
 
 int main(int argc, char **argv)
 {
-    g_autofree char *pi = NULL, *dir = NULL, *port = NULL;
+    g_autofree char *pi = NULL, *dir = NULL, *port = NULL, *url = NULL;
     gboolean quit = FALSE;
     GOptionEntry options[] = {
         {"pi", 0, 0, G_OPTION_ARG_STRING, &pi, "Open a named Pi", "NAME"},
         {"dir", 0, 0, G_OPTION_ARG_FILENAME, &dir, "Open a Pi directory", "PATH"},
         {"port", 0, 0, G_OPTION_ARG_STRING, &port, "Local server port", "PORT"},
+        {"url", 0, 0, G_OPTION_ARG_STRING, &url, "Open a Pi on another machine", "HTTPS-ADDRESS"},
         {"quit", 0, 0, G_OPTION_ARG_NONE, &quit, "Quit the desktop only", NULL}, {0}
     };
     g_set_prgname("pi-roam");
@@ -172,17 +198,24 @@ int main(int argc, char **argv)
         g_printerr("pi-roam --open: %s\n", error ? error->message : "expected --pi NAME or --dir PATH");
         return 2;
     }
+    g_autofree char *remote = url ? roam_address_origin(url) : NULL;
+    if (url && (!remote || pi || dir || port)) {
+        g_printerr("pi-roam --open: --url takes only an address like https://192.168.1.20:8443, without --pi, --dir or --port\n");
+        return 2;
+    }
     g_autofree char *exe = g_file_read_link("/proc/self/exe", NULL);
     if (!exe) return 1;
     g_autofree char *lib = g_path_get_dirname(exe);
     g_autofree char *home_css = g_build_filename(lib, "home.css", NULL);
     g_autofree char *launcher = g_build_filename(lib, "..", "..", "bin", "pi-roam", NULL);
     g_autofree char *absolute = dir ? g_canonicalize_filename(dir, NULL) : NULL;
-    Roam state = {.profile_flag = dir ? "--dir" : "--pi", .profile = dir ? absolute : (pi ? pi : "default"),
-                  .port = port, .launcher = launcher, .home_css = home_css};
+    const char *name = dir ? absolute : (pi ? pi : "default");
+    Roam state = {.profile_flag = dir ? "--dir" : "--pi", .profile = remote ? remote : name,
+                  .port = port, .launcher = launcher, .home_css = home_css,
+                  .remote = remote != NULL, .origin = g_strdup(remote)};
     g_autofree char *hash = g_compute_checksum_for_string(G_CHECKSUM_SHA256, state.profile, -1);
-    g_autofree char *id = !dir && g_str_equal(state.profile, "default")
-        ? g_strdup("com.earendil.PiRoam") : g_strdup_printf("com.earendil.PiRoam.%c%.24s", dir ? 'd' : 'p', hash);
+    g_autofree char *id = !dir && !remote && g_str_equal(state.profile, "default")
+        ? g_strdup("com.earendil.PiRoam") : g_strdup_printf("com.earendil.PiRoam.%c%.24s", remote ? 'u' : dir ? 'd' : 'p', hash);
     g_autoptr(GtkApplication) app = gtk_application_new(id, G_APPLICATION_HANDLES_COMMAND_LINE);
     state.app = app;
     g_signal_connect(app, "startup", G_CALLBACK(startup), &state);
@@ -193,6 +226,8 @@ int main(int argc, char **argv)
     if (state.tray_watch) g_bus_unwatch_name(state.tray_watch);
     if (state.window) gtk_window_destroy(state.window);
     g_clear_object(&state.command);
+    g_clear_object(&state.certificate);
+    g_free(state.trust_file);
     g_free(state.origin);
     g_free(state.owner_link);
     return status;
